@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Japanese checklist</title>
+<meta name="claude:search" content="A plain daily Japanese study checklist with five checkboxes: Tango reviews, Tango new cards, WaniKani, ToKini Andy and listening.">
+<style>
+:root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff;--fg:#000}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111;--fg:#eee}}
+:root[data-theme="dark"]{--bg:#111;--fg:#eee}
+body{background:var(--bg);color:var(--fg);font:18px/2.4 sans-serif;margin:0;padding:1rem}
+label{display:block}
+#grid{display:grid;grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:14px;gap:3px;overflow-x:auto;padding-bottom:8px}
+#grid div{background:#8884}
+#grid .none{background:#d9534f}
+#grid .part{background:#f0ad4e}
+#grid .full{background:#2e9e4f}
+#tip{min-height:3em;line-height:1.5;margin-top:8px}
+</style>
+</head>
+<body>
+<p><a href="#list">Checklist</a> | <a href="#map">Map</a></p>
+<div id="list">
+<label><input type="checkbox"> Tango reviews</label>
+<label><input type="checkbox"> Tango new cards</label>
+<label><input type="checkbox"> WaniKani</label>
+<label><input type="checkbox"> ToKini Andy</label>
+<label><input type="checkbox"> Listening (30 min)</label>
+<p><button id="save">Back up</button> <label>Restore <input type="file" id="load" accept=".json"></label></p>
+<div id="log"></div>
+</div>
+<div id="map" hidden>
+<p>Red: nothing done. Orange: partly done. Green: all done. Grey: still to come.</p>
+<div id="grid"></div>
+<div id="tip"></div>
+</div>
+<script>
+const boxes=[...document.querySelectorAll("#list input:not([id])")],today=new Date().toDateString();
+let days={};
+try{days=JSON.parse(localStorage.getItem("jpdays"))||{};const o=JSON.parse(localStorage.getItem("jpsimple"));if(o&&!days[o.date])days[o.date]=o.done}catch(e){}
+if(days[today])boxes.forEach((b,i)=>b.checked=days[today][i]);
+function info(d){
+const done=days[d.toDateString()]||[],n=done.filter(Boolean).length;
+const missed=boxes.filter((b,i)=>!done[i]).map(b=>b.parentNode.textContent.trim());
+return{n,text:d.toDateString()+": "+n+"/5"+(n>0&&n<5?", missed "+missed.join(", "):"")};
+}
+function map(first){
+const grid=document.getElementById("grid"),tip=document.getElementById("tip");
+grid.textContent="";
+const d=new Date(first),end=new Date(first);
+end.setMonth(end.getMonth()+6);
+for(let i=0;i<d.getDay();i++)grid.append(document.createElement("span"));
+for(;d<end;d.setDate(d.getDate()+1)){
+const c=document.createElement("div");
+let text=d.toDateString();
+if(d<=new Date(today)){const x=info(d);text=x.text;c.className=x.n===5?"full":x.n?"part":"none"}
+c.onmouseenter=()=>tip.textContent=text;
+c.onclick=c.onmouseenter;
+c.onmouseleave=()=>tip.textContent="";
+grid.append(c);
+}
+}
+function view(){
+const m=location.hash==="#map";
+document.getElementById("map").hidden=!m;
+document.getElementById("list").hidden=m;
+}
+window.onhashchange=view;
+view();
+function show(){
+const log=document.getElementById("log");log.textContent="";
+const first=Math.min(...Object.keys(days).map(k=>Date.parse(k)),Date.parse(today));
+for(const d=new Date(today);d>=first;d.setDate(d.getDate()-1)){
+const p=document.createElement("div");
+p.textContent=info(d).text;
+log.append(p);
+}
+map(first);
+}
+boxes.forEach(b=>b.onchange=()=>{days[today]=boxes.map(x=>x.checked);try{localStorage.setItem("jpdays",JSON.stringify(days))}catch(e){}show()});
+show();
+document.getElementById("save").onclick=()=>{
+const a=document.createElement("a");
+a.href=URL.createObjectURL(new Blob([JSON.stringify(days)],{type:"application/json"}));
+a.download="japanese-backup.json";
+a.click();
+};
+document.getElementById("load").onchange=async e=>{
+try{
+const data=JSON.parse(await e.target.files[0].text());
+if(!Object.entries(data).every(([k,v])=>Date.parse(k)&&Array.isArray(v)))throw 0;
+localStorage.setItem("jpdays",JSON.stringify(data));
+location.reload();
+}catch(err){e.target.value=""}
+};
+</script>
+</body>
+</html>
